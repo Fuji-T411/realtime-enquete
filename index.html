@@ -65,6 +65,7 @@ input[type=text],textarea,select{width:100%;padding:12px 14px;border:3px solid v
 .note{padding:14px;min-height:110px;border-radius:6px 6px 18px 6px;color:#3b3350;cursor:pointer;box-shadow:3px 5px 0 rgba(0,0,0,.12);overflow-wrap:anywhere;animation:pop .4s}
 .note small{display:block;opacity:.6;margin-top:6px}
 table.tb{width:100%;border-collapse:collapse}.tb td,.tb th{padding:8px 10px;border-bottom:2px solid var(--line);text-align:left;vertical-align:top}
+.btn.sm{padding:6px 14px;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .hide{text-align:center;padding:40px 10px;font-size:34px;font-weight:bold}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:700px){.cmp{grid-template-columns:1fr}}
 .cmp>div{border-radius:18px;padding:10px;background:color-mix(in srgb,var(--line) 40%,var(--card))}
@@ -131,7 +132,9 @@ const go=()=>{const a=$('#app');a.className='wrap'+(IS_T&&tab==='mon'?' wide':''
 function modal(html){const o=document.createElement('div');o.className='ov';o.innerHTML=html;o.onclick=()=>o.remove();document.body.appendChild(o);return o}
 function fly(e){const s=document.createElement('div');s.className='fly';s.textContent=e;s.style.left=(5+Math.random()*85)+'vw';document.body.appendChild(s);setTimeout(()=>s.remove(),3000)}
 function qr(el,url,size){el.innerHTML='';new QRCode(el,{text:url,width:size,height:size})}
-const studentURL=()=>location.origin+location.pathname+'?room='+R.id;
+const studentURL=()=>location.href.split('#')[0].split('?')[0]+'?room='+R.id;
+function copyURL(b){const u=studentURL(),ok=()=>{const o=b.textContent;b.textContent='✅ コピーしました';setTimeout(()=>b.textContent=o,1800)};
+  if(navigator.clipboard)navigator.clipboard.writeText(u).then(ok,()=>prompt('このURLをコピーしてください',u));else prompt('このURLをコピーしてください',u)}
 
 /* ---------- 起動 ---------- */
 (async()=>{
@@ -177,11 +180,12 @@ function IS_T_demo(id,r){ /* デモはリロードできないので同一ペー
 function renderT(){
   go();
   $('#app').innerHTML=`<div class="row"><h1 class="grow">${esc(R.title)} <span class="tag">ルームID ${R.id}</span>${H.demo?' <span class="tag" style="background:var(--pur);color:#fff">デモ</span>':''}</h1>
-  <button class="btn w" onclick="showQR()">📱 QRコード</button></div>
+  <button class="btn w" onclick="copyURL(this)">🔗 回答用URLをコピー</button><button class="btn w" onclick="showQR()">📱 QRコード</button></div>
+  ${H.demo?'<p class="sub">※ デモモードのURLは他の端末では使えません。Firebase設定後に公開したURLで使ってください。</p>':''}
   <div class="tabs"><button id="t1" class="${tab==='edit'?'on':''}" onclick="tab='edit';renderT()">① つくる</button><button id="t2" class="${tab==='mon'?'on':''}" onclick="tab='mon';renderT()">② モニター</button></div><div id="body"></div>`;
   tab==='edit'?renderEdit():renderMon();
 }
-function showQR(){const o=modal(`<div class="big"><div id="qrb" style="display:inline-block;padding:14px;background:#fff"></div><div style="font-size:.5em;margin-top:10px">ルームID：<b>${R.id}</b><br><small>${esc(studentURL())}</small></div></div>`);
+function showQR(){const o=modal(`<div class="big"><div id="qrb" style="display:inline-block;padding:14px;background:#fff"></div><div style="font-size:.5em;margin-top:10px">ルームID：<b>${R.id}</b><br><small>${esc(studentURL())}</small><br><button class="btn b" onclick="event.stopPropagation();copyURL(this)">🔗 URLをコピー</button></div></div>`);
   qr(o.querySelector('#qrb'),studentURL(),Math.min(innerWidth,innerHeight)*.55|0)}
 function renderEdit(){
   const rad=(k,v,l)=>`<label class="opt" style="display:inline-flex"><input type="radio" name="${k}" ${R[k]===v?'checked':''} onchange="R.${k}=${JSON.stringify(v)};saveSoon()">${l}</label>`;
@@ -215,13 +219,26 @@ function renderMon(){
   <button class="btn w" onclick="R.closed=!R.closed;H.save(R)">${R.closed?'うけつけ再開':'うけつけ終了'}</button>
   <button class="btn b" onclick="savePNG()">📷 PNG保存</button>
   ${H.demo?`<button class="btn g" onclick="bots()">${botT?'⏸ デモ児童をとめる':'🤖 デモ児童を動かす'}</button><button class="btn w" onclick="stuPreview()">児童画面を見る</button>`:''}</div>
-  <div id="cap">${R.questions.map((q,i)=>`<div class="card"><div class="row"><h2 class="grow">${i+1}. ${esc(strip(q.text||'（しつもん）'))}</h2>
-  <select style="width:auto" onchange="R.questions[${i}].view=this.value;H.save(R)">${viewsFor(q).map(v=>`<option value="${v}" ${q.view===v?'selected':''}>${VIEWS[v]}</option>`).join('')}</select></div>
+  <div id="cap">${R.questions.map((q,i)=>`<div class="card" id="qc${i}"><div class="row"><h2 class="grow">${i+1}. ${esc(strip(q.text||'（しつもん）'))}</h2>
+  <select class="nocap" style="width:auto" onchange="R.questions[${i}].view=this.value;H.save(R)">${viewsFor(q).map(v=>`<option value="${v}" ${q.view===v?'selected':''}>${VIEWS[v]}</option>`).join('')}</select></div>
+  <div class="row nocap"><button class="btn sm b" onclick="copyImg(${i},this)">📋 画像でコピー</button><button class="btn sm g" onclick="copyTxt(${i},this)">📝 文字でコピー</button><button class="btn sm w" onclick="saveQ(${i})">💾 保存(PNG)</button></div>
   ${cmp&&R.round===2?`<div class="cmp"><div><b>1回目</b>${chart(q,r1)}</div><div><b>2回目</b>${chart(q,r2)}</div></div>`:chart(q,cur)}</div>`).join('')}</div>`;
 }
 const chart=(q,rs)=>!R.reveal?`<div class="hide">🙈 ${rs.length}人 回答ずみ</div>`:(VIEW[q.view]||VIEW.table)(q,rs);
 function nextRound(){if(!confirm('1回目をしめきって、2回目の受付をはじめます。'))return;R.round=2;R.closed=false;H.save(R)}
-function savePNG(){html2canvas($('#cap'),{backgroundColor:getComputedStyle(document.body).backgroundColor,scale:2}).then(c=>{const a=document.createElement('a');a.download=`${R.title}.png`;a.href=c.toDataURL();a.click()})}
+const snap=el=>html2canvas(el,{backgroundColor:getComputedStyle(document.body).backgroundColor,scale:2,ignoreElements:e=>e.classList?.contains('nocap')});
+const flash=(b,m)=>{const o=b.textContent;b.textContent=m;setTimeout(()=>b.textContent=o,2000)};
+const dl=(url,name)=>{const a=document.createElement('a');a.download=name;a.href=url;a.click()};
+function saveQ(i){snap($('#qc'+i)).then(c=>dl(c.toDataURL(),`${R.title}_${i+1}.png`))}
+function copyImg(i,b){
+  const blob=snap($('#qc'+i)).then(c=>new Promise(r=>c.toBlob(r)));
+  navigator.clipboard?.write?.([new ClipboardItem({'image/png':blob})]).then(()=>flash(b,'✅ コピーしました'),()=>fb())||fb();
+  function fb(){blob.then(bl=>{dl(URL.createObjectURL(bl),`${R.title}_${i+1}.png`);flash(b,'💾 保存しました')})}}
+function copyTxt(i,b){const q=R.questions[i],cur=RESP.filter(r=>r.round===R.round);let o=`${i+1}. ${strip(q.text)}（${R.round}回目・${cur.length}人）\n`;
+  if(isChoice(q)){const c=counts(q,cur);q.opts.forEach((x,j)=>o+=`${strip(x)}\t${c[j]}人\n`)}
+  else cur.forEach(r=>o+=`${r.name||''}\t${[].concat(r.a?.[q.id]??'').join('、')}\n`);
+  (navigator.clipboard?.writeText(o)||Promise.reject()).then(()=>flash(b,'✅ コピーしました'),()=>prompt('コピーしてください',o))}
+function savePNG(){snap($('#cap')).then(c=>{const a=document.createElement('a');a.download=`${R.title}.png`;a.href=c.toDataURL();a.click()})}
 
 const VIEW={
   bar(q,rs){const c=counts(q,rs),m=Math.max(1,...c);return q.opts.map((o,i)=>`<div class="bar"><div class="l">${L(o)}</div><div class="t"><div class="f" style="width:${c[i]/m*100}%;background:${COL[i%7]}"></div></div><div class="n">${c[i]}人</div></div>`).join('')},
