@@ -66,6 +66,19 @@ input[type=text],textarea,select{width:100%;padding:12px 14px;border:3px solid v
 .note small{display:block;opacity:.6;margin-top:6px}
 table.tb{width:100%;border-collapse:collapse}.tb td,.tb th{padding:8px 10px;border-bottom:2px solid var(--line);text-align:left;vertical-align:top}
 .btn.sm{padding:6px 14px;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+#pres{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);font-size:clamp(20px,2.4vw,38px)}
+#pres .pq{padding:2vh 10vw 0;font-size:1.5em;font-weight:bold;text-align:center;line-height:1.35}
+#pres .pb{flex:1;overflow:auto;padding:2vh 10vw 4vh}
+#pres .pn,#pres .px,#pres .pv{position:absolute;border:0;cursor:pointer;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink)}
+#pres .pn{top:50%;transform:translateY(-50%);width:min(8vw,90px);height:min(16vh,130px);border-radius:999px;font-size:1.4em}
+#pres .l{left:1vw}#pres .r{right:1vw}
+#pres .px{top:max(10px,env(safe-area-inset-top,0px));right:12px;width:48px;height:48px;border-radius:50%;font-size:22px;opacity:.5}
+#pres .pv{bottom:10px;right:12px;border-radius:999px;padding:6px 16px;font-size:16px;opacity:.35}
+#pres .pc{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:16px;opacity:.4;pointer-events:none}
+#pres .bar{margin:14px 0}#pres .bar .t{height:1.8em}#pres .bar .l{width:26%}
+#pres .donut .d{width:min(52vh,40vw);height:min(52vh,40vw);-webkit-mask:radial-gradient(circle farthest-side,transparent 55%,#000 56%);mask:radial-gradient(circle farthest-side,transparent 55%,#000 56%)}
+#pres .avs .e{font-size:1.7em}#pres .avs>div{min-height:25vh}#pres .gauge{height:2.4em}#pres .gauge div{font-size:1em}
+#pres .cloud{zoom:1.7}#pres .note{font-size:1.05em}#pres .tb td,#pres .tb th{font-size:.85em}#pres .hide{font-size:1.6em;padding-top:12vh}
 .hide{text-align:center;padding:40px 10px;font-size:34px;font-weight:bold}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:700px){.cmp{grid-template-columns:1fr}}
 .cmp>div{border-radius:18px;padding:10px;background:color-mix(in srgb,var(--line) 40%,var(--card))}
@@ -213,17 +226,42 @@ function viewsFor(q){return isChoice(q)?['bar','donut','avatar','gauge','table']
 function renderMon(){
   const b=$('#body'); if(!b||tab!=='mon')return;
   const r1=RESP.filter(r=>r.round===1), r2=RESP.filter(r=>r.round===2), cur=RESP.filter(r=>r.round===R.round);
-  b.innerHTML=`<div class="row"><span class="tag">${R.round}回目${R.round===1?'（授業前）':'（授業後）'}${R.closed?'・しめきり':''}</span><b>${cur.length}人 回答ずみ</b><span class="grow"></span>
+  swap(b,`<div class="row"><span class="tag">${R.round}回目${R.round===1?'（授業前）':'（授業後）'}${R.closed?'・しめきり':''}</span><b>${cur.length}人 回答ずみ</b><span class="grow"></span>
   <button class="btn y" onclick="R.reveal=!R.reveal;H.save(R)">${R.reveal?'🙈 目かくしにする':'🎉 みんなにオープン！'}</button>
   ${R.round===1?'<button class="btn p" onclick="nextRound()">1回目をしめきって2回目へ</button>':`<button class="btn ${cmp?'p':'w'}" onclick="cmp=!cmp;renderMon()">⚖ ビフォー・アフター</button>`}
   <button class="btn w" onclick="R.closed=!R.closed;H.save(R)">${R.closed?'うけつけ再開':'うけつけ終了'}</button>
-  <button class="btn b" onclick="savePNG()">📷 PNG保存</button>
+  <button class="btn p" onclick="openPres(0)">🖥 大画面表示</button><button class="btn b" onclick="savePNG()">📷 PNG保存</button>
   ${H.demo?`<button class="btn g" onclick="bots()">${botT?'⏸ デモ児童をとめる':'🤖 デモ児童を動かす'}</button><button class="btn w" onclick="stuPreview()">児童画面を見る</button>`:''}</div>
   <div id="cap">${R.questions.map((q,i)=>`<div class="card" id="qc${i}"><div class="row"><h2 class="grow">${i+1}. ${esc(strip(q.text||'（しつもん）'))}</h2>
   <select class="nocap" style="width:auto" onchange="R.questions[${i}].view=this.value;H.save(R)">${viewsFor(q).map(v=>`<option value="${v}" ${q.view===v?'selected':''}>${VIEWS[v]}</option>`).join('')}</select></div>
-  <div class="row nocap"><button class="btn sm b" onclick="copyImg(${i},this)">📋 画像でコピー</button><button class="btn sm g" onclick="copyTxt(${i},this)">📝 文字でコピー</button><button class="btn sm w" onclick="saveQ(${i})">💾 保存(PNG)</button></div>
-  ${cmp&&R.round===2?`<div class="cmp"><div><b>1回目</b>${chart(q,r1)}</div><div><b>2回目</b>${chart(q,r2)}</div></div>`:chart(q,cur)}</div>`).join('')}</div>`;
+  <div class="row nocap"><button class="btn sm b" onclick="copyImg(${i},this)">📋 画像でコピー</button><button class="btn sm g" onclick="copyTxt(${i},this)">📝 文字でコピー</button><button class="btn sm p" onclick="openPres(${i})">🖥 大きく表示</button><button class="btn sm w" onclick="saveQ(${i})">💾 保存(PNG)</button></div>
+  ${cmp&&R.round===2?`<div class="cmp"><div><b>1回目</b>${chart(q,r1)}</div><div><b>2回目</b>${chart(q,r2)}</div></div>`:chart(q,cur)}</div>`).join('')}</div>`);renderPres();
 }
+function swap(el,html){
+  const ow=[...el.querySelectorAll('.f')].map(x=>x.style.width), og=[...el.querySelectorAll('.gauge div')].map(x=>x.style.flexGrow);
+  el.innerHTML=html;
+  [...el.querySelectorAll('.f')].forEach((x,i)=>{const n=x.style.width;x.style.width=ow[i]??'0';x.offsetWidth;x.style.width=n});
+  [...el.querySelectorAll('.gauge div')].forEach((x,i)=>{const n=x.style.flexGrow;if(og[i]!==undefined){x.style.flexGrow=og[i];x.offsetWidth;x.style.flexGrow=n}});
+}
+/* ---------- 大画面表示（設問＋結果のみ・左右矢印で切替） ---------- */
+let pres=null;
+function openPres(i){pres=i;if(!$('#pres')){const p=document.createElement('div');p.id='pres';document.body.appendChild(p);try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}renderPres()}
+function closePres(){pres=null;$('#pres')?.remove();if(document.fullscreenElement)document.exitFullscreen?.()}
+function stepPres(d){const j=pres+d;if(pres===null||j<0||j>=R.questions.length)return;pres=j;renderPres()}
+function renderPres(){
+  const p=$('#pres');if(!p||pres===null||!R)return;
+  const n=R.questions.length;pres=Math.min(pres,n-1);const q=R.questions[pres];
+  if(p.dataset.i!=pres){p.dataset.i=pres;p.innerHTML=`<button class="pn l" onclick="stepPres(-1)" aria-label="前の設問">◀</button><button class="pn r" onclick="stepPres(1)" aria-label="次の設問">▶</button><button class="px" onclick="closePres()" aria-label="閉じる">✕</button><div class="pq"></div><div class="pb"></div><button class="pv" onclick="R.reveal=!R.reveal;H.save(R)"></button><div class="pc"></div>`}
+  const cur=RESP.filter(r=>r.round===R.round),r1=RESP.filter(r=>r.round===1),r2=RESP.filter(r=>r.round===2);
+  p.querySelector('.pq').textContent=`${pres+1}. ${strip(q.text||'')}`;
+  swap(p.querySelector('.pb'),cmp&&R.round===2?`<div class="cmp"><div><b>1回目</b>${chart(q,r1)}</div><div><b>2回目</b>${chart(q,r2)}</div></div>`:chart(q,cur));
+  p.querySelector('.pc').textContent=`${pres+1} / ${n}`;
+  p.querySelector('.l').style.visibility=pres===0?'hidden':'visible';p.querySelector('.r').style.visibility=pres===n-1?'hidden':'visible';
+  p.querySelector('.pv').textContent=R.reveal?'🙈 目かくし':'🎉 オープン';
+}
+addEventListener('keydown',e=>{if(pres===null)return;if(e.key==='ArrowRight')stepPres(1);else if(e.key==='ArrowLeft')stepPres(-1);else if(e.key==='Escape')closePres()});
+let tx=null;addEventListener('touchstart',e=>{tx=pres===null?null:e.touches[0].clientX},{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(d)>80)stepPres(d<0?1:-1)});
 const chart=(q,rs)=>!R.reveal?`<div class="hide">🙈 ${rs.length}人 回答ずみ</div>`:(VIEW[q.view]||VIEW.table)(q,rs);
 function nextRound(){if(!confirm('1回目をしめきって、2回目の受付をはじめます。'))return;R.round=2;R.closed=false;H.save(R)}
 const snap=el=>html2canvas(el,{backgroundColor:getComputedStyle(document.body).backgroundColor,scale:2,ignoreElements:e=>e.classList?.contains('nocap')});
